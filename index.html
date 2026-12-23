@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Generador de Gantt</title>
-<meta name="claude:search" content="Generador de diagramas de Gantt en español. Se empieza en blanco o con una plantilla, se cargan tareas, se pintan y arrastran barras sobre un calendario por día, semana o mes, se crean tipos de etiquetas con colores y se exporta a PDF o PNG. Aspecto de planilla blanca con meses verdes y azules. También: cronograma, planificador de proyecto, timeline.">
+<meta name="claude:search" content="Generador de diagramas de Gantt en español. Se empieza en blanco o con una plantilla, se cargan tareas, se pintan y arrastran barras sobre un calendario por día, semana o mes, se crean tipos de etiquetas con colores y se exporta a PDF o PNG. Guarda en una base de datos compartida, con lista de proyectos, buscador y etiquetas comunes. Aspecto de planilla blanca con meses verdes y azules. También: cronograma, planificador de proyecto, timeline.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--ink:light-dark(#111318,#eef0f5);--mut:light-dark(#565c69,#a6adbb);--line:light-dark(#dcdee3,#343945);--soft:light-dark(#f3f3f3,#1f232b);--top:light-dark(#7a9de6,#24407f);--task:light-dark(#a4c2e4,#2c4a70);--tag:light-dark(#7a9de6,#30509a);--m0:light-dark(#cddaf5,#26365a);--m1:light-dark(#dde9d4,#2b4030);--act:light-dark(#111318,#eef0f5);--onact:light-dark(#fff,#111318);--today:light-dark(#d6336c,#ff7aa8)}
@@ -26,6 +26,7 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 </head>
 <body>
 <style>
+#warn{background:#ffd98a;color:#111318;padding-block:12px}
 header{background:var(--top);padding-block:14px 16px}
 #title{flex:1 1 300px;font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.1;background:none;border-color:transparent;padding:0 6px;margin-left:-6px;min-height:52px}
 #title:hover{border-color:currentColor}
@@ -36,8 +37,10 @@ label.c{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:po
 .ic{width:44px;padding:0;font-size:20px}
 @media(max-width:560px){#title{flex-basis:100%}}
 </style>
+<div id="warn" class="band" role="alert" hidden><b>Sin acceso a la base de datos.</b> Esta vista guarda solo en este navegador. Abrí el generador en una pestaña de claude.ai con tu cuenta: lo que hiciste acá se pasa solo a la base si usás este mismo navegador.</div>
 <header class="band">
   <div class="in">
+    <button data-act="home" id="hm">Proyectos</button>
     <select id="pick" aria-label="Elegir Gantt"></select>
     <button data-act="new">Nuevo</button>
     <button data-act="chartmenu" class="ic" aria-label="Más opciones del Gantt">⋯</button>
@@ -86,10 +89,17 @@ label.c{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:po
 .lines{position:absolute;top:88px;bottom:0;pointer-events:none}.lines b{position:absolute;top:0;bottom:0;border-right:1px solid var(--line)}.lines b.we{background:var(--soft)}
 #now{position:absolute;top:88px;bottom:0;width:2px;background:var(--today);pointer-events:none;z-index:2}
 .add{position:sticky;left:0;display:inline-flex;padding:8px 16px}.empty{padding:48px 16px;text-align:center}.empty div{justify-content:center;margin-top:16px}
+#chart:has(.home){max-height:none;overflow:visible}
 .home{padding:clamp(28px,5vw,56px) max(2.4vw,16px)}.pick2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px;margin-top:20px;max-width:860px}
 .pick2 button{display:grid;gap:6px;padding:16px;text-align:left;font-weight:400;border-radius:12px;align-content:start}.pick2 b{font-size:20px;margin-top:8px}.pick2 span{color:var(--mut)}
 .mini{display:block;position:relative;height:130px;border:1px solid var(--line);background:repeating-linear-gradient(90deg,transparent 0 calc(100%/6 - 1px),var(--line) calc(100%/6 - 1px) calc(100%/6)),repeating-linear-gradient(transparent 0 calc(20% - 1px),var(--line) calc(20% - 1px) 20%)}.mini u{position:absolute;height:20%}
-header.no [data-act=new],header.no [data-act=chartmenu],header.no #undo,header.no #redo,header.no #exp{display:none}
+header.no #hm,header.no [data-act=new],header.no [data-act=chartmenu],header.no #undo,header.no #redo,header.no #exp{display:none}
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}.flt input{flex:1 1 220px}.flt select{flex:0 1 220px}
+.home h2+.flt{margin-top:14px}.home>h2:not(:first-child){margin-top:44px}
+.pj{display:grid;grid-template-columns:150px minmax(0,1fr) auto 44px;gap:16px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.pj .go{border:0;padding:0;background:none;text-align:left;display:grid;align-content:center}.pj .go b{font-size:18px}.pj .go:hover b{text-decoration:underline}.pj small{font-size:14px;color:var(--mut);font-weight:400}
+.pj .mini{height:56px}.st{border-radius:99px;padding:4px 12px;font-size:14px;font-weight:500;background:var(--soft)}.st.c{background:var(--m1)}.st.p{background:var(--m0)}
+@media(max-width:620px){.pj{grid-template-columns:minmax(0,1fr) 44px;gap:6px 10px}.pj .mini{display:none}.pj .st{grid-row:2;justify-self:start}}
 #hint{color:var(--mut);font-size:14px;margin:10px 0 0}
 </style>
 <main>
@@ -105,8 +115,8 @@ header.no [data-act=new],header.no [data-act=chartmenu],header.no #undo,header.n
 .sub{color:var(--mut);margin:6px 0 0;max-width:68ch}
 </style>
 <section class="band" id="tags">
-  <div class="in"><h2>Etiquetas y colores</h2><span class="gap"></span><button data-act="addcol">Agregar tipo de etiqueta</button></div>
-  <p class="sub">Cada tipo es una columna del Gantt: responsable, categoría, estado, prioridad. Elegí cuál define el color de las barras.</p>
+  <div class="in"><h2 id="th">Etiquetas y colores</h2><span class="gap"></span><button data-act="addcol">Agregar tipo de etiqueta</button></div>
+  <p class="sub" id="ts">Cada tipo es una columna del Gantt: responsable, categoría, estado, prioridad. Elegí cuál define el color de las barras.</p>
   <div id="cols"></div>
 </section>
 
@@ -160,28 +170,41 @@ const okc=c=>/^#[0-9a-f]{6}$/i.test(c)?c:null;
 const inkOn=c=>{const v=[1,3,5].map(i=>{const x=parseInt(c.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]>.18?'#111318':'#ffffff'};
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 
+/* listas <-> mapas: en la base cada tarea y etiqueta es una clave, así dos personas pueden editar a la vez */
+const clone=o=>JSON.parse(JSON.stringify(o)),isO=x=>!!x&&typeof x=='object'&&!Array.isArray(x);
+const FL=x=>Array.isArray(x)?x:Object.entries(x||{}).filter(([,v])=>isO(v)).map(([id,v])=>({...v,id})).sort((a,b)=>(a.o??1e9)-(b.o??1e9));
+const LM=(l,f)=>Object.fromEntries(l.map((x,i)=>{const{id,...q}=x;return[id,{...(f?f(q):q),o:i}]}));
+const pack=c=>{const{view,at,by,...q}=c;return clone({...q,cols:LM(c.cols,k=>({...k,opts:LM(k.opts)})),tasks:LM(c.tasks)})};
+const packL=c=>({name:c.name,opts:LM(c.opts)});
+function diff(a,b){const q={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k],y=b[k];if(isO(x)&&isO(y)){const d=diff(x,y);if(d)q[k]=d}else if(canon(x??null)!=canon(y??null))q[k]=y??null}return Object.keys(q).length?q:null}
+const patch=(a,q)=>{const o={...a};for(const k in q)o[k]=isO(q[k])&&isO(o[k])?patch(o[k],q[k]):q[k];return o};
+
 /* modelo */
 function template(kind,title,s0){
   const s=mon(s0),B=(a,b,l)=>({id:uid(),s:iso(s+a),e:iso(s+b),l:l||'',t:'',c:''});
-  const cols=[{id:'resp',name:'Responsable',show:true,opts:[{id:'marca',name:'MARCA',color:'#e6e7ea'},{id:'ux',name:'UX',color:'#dccbee'},{id:'dev',name:'DEV',color:'#bfdcf3'}]},
-    {id:'cat',name:'Categoría',show:false,opts:[{id:'dis',name:'Diseño',color:'#b3a7d3'},{id:'des',name:'Desarrollo',color:'#a4c2e4'},{id:'live',name:'Lanzamiento',color:'#9dc183'}]}];
-  if(kind=='b')cols.forEach(c=>{c.opts=[];c.show=true});
-  const T=(name,resp,cat,...bars)=>({id:uid(),name,tags:{resp,cat},bars});
+  const R=uid(),K=uid();let cols=[{id:R,name:'Responsable',show:true,opts:[{id:'marca',name:'MARCA',color:'#e6e7ea'},{id:'ux',name:'UX',color:'#dccbee'},{id:'dev',name:'DEV',color:'#bfdcf3'}]},
+    {id:K,name:'Categoría',show:false,opts:[{id:'dis',name:'Diseño',color:'#b3a7d3'},{id:'des',name:'Desarrollo',color:'#a4c2e4'},{id:'live',name:'Lanzamiento',color:'#9dc183'}]}];
+  if(kind=='b'){const l=libList();cols=l.length?l.map(c=>({...clone(c),show:true})):cols.map(c=>({...c,opts:[],show:true,lib:true}))}
+  const T=(name,resp,cat,...bars)=>({id:uid(),name,tags:{[R]:resp,[K]:cat},bars});
   const tasks=kind=='b'?[{id:uid(),name:'',tags:{},bars:[]}]:[
     T('Envío de KV y material','marca','dis',B(0,4)),T('Diseño de propuesta','ux','dis',B(0,4)),T('Envío V1 propuesta','ux','dis',B(8,8,'d')),
     T('Validación','marca','dis',B(14,17)),T('Ajustes','ux','dis',B(14,17)),T('Envío propuesta final','ux','dis',B(18,18,'d')),T('Aprobación','marca','dis',B(21,21)),
     T('Implementación QA','dev','des',B(21,25,'d'),B(28,29,'d')),T('Envío QA a marca','dev','des',B(30,30,'d')),T('Aprobación QA','marca','des',B(35,35,'d')),T('LIVE','dev','live',B(49,49,'d'))];
-  return{title,a:iso(s),b:iso(s+(kind=='b'?55:69)),view:'w',snap:true,colorBy:'cat',cols,tasks,at:Date.now()};
+  return{title,a:iso(s),b:iso(s+(kind=='b'?55:69)),view:'w',snap:true,colorBy:(cols.find(c=>/categor/i.test(c.name))||cols[cols.length-1]).id,cols,tasks,at:Date.now()};
 }
 function norm(o){
-  const S=(x,n)=>String(x??'').slice(0,n||200),A=x=>Array.isArray(x)?x:[];let a=num(o.a),b=num(o.b);if(isNaN(a))a=today();if(isNaN(b)||b<a)b=a+55;
-  const cols=A(o.cols).map(c=>({id:S(c.id),name:S(c.name),show:!!c.show,opts:A(c.opts).map(p=>({id:S(p.id),name:S(p.name),color:okc(p.color)||PAL[1]}))}));
-  return{title:S(o.title),a:iso(a),b:iso(b),view:'dwm'.includes(o.view)&&o.view?o.view:'w',snap:!!o.snap,colorBy:S(o.colorBy),cols,at:+o.at||0,
-    tasks:A(o.tasks).map(t=>({id:S(t.id),name:S(t.name),tags:Object.fromEntries(Object.entries(t.tags||{}).map(([k,v])=>[k,S(v)])),
+  const S=(x,n)=>String(x??'').slice(0,n||200),A=x=>Array.isArray(x)?x:[];o=o||{};let a=num(o.a),b=num(o.b);if(isNaN(a))a=today();if(isNaN(b)||b<a)b=a+55;
+  const cols=FL(o.cols).map(c=>({id:S(c.id),name:S(c.name),show:!!c.show,lib:!!c.lib,opts:FL(c.opts).map(p=>({id:S(p.id),name:S(p.name),color:okc(p.color)||PAL[1]}))}));
+  return{title:S(o.title),a:iso(a),b:iso(b),view:'dwm'.includes(o.view)&&o.view?o.view:'w',snap:!!o.snap,colorBy:S(o.colorBy),cols,at:+o.at||0,by:S(o.by),
+    tasks:FL(o.tasks).map(t=>({id:S(t.id),name:S(t.name),tags:Object.fromEntries(Object.entries(t.tags||{}).filter(([,v])=>v).map(([k,v])=>[k,S(v)])),
       bars:A(t.bars).filter(b=>num(b.s)<=num(b.e)).map(b=>({id:S(b.id),s:b.s,e:b.e,l:S(b.l),t:S(b.t),c:okc(b.c)||''}))}))};
 }
 const mc=document.createElement('canvas').getContext('2d');
-let charts={},cur='',C=null,hist=[],fut=[],tok=null,ready=false,db=null,local=false,dirty=false,saving=false,timer=0,later=false,drag=null,pop=null,G=null,DL=null,fmt='pdf';
+let charts={},labels={},LH=[],base=null,libT=0,libDirty=false,old=new Set,me='',usr=null,names={},RO=false,cur='',C=null,hist=[],fut=[],tok=null,ready=false,db=null,local=false,dirty=false,saving=false,timer=0,later=false,drag=null,pop=null,G=null,DL=null,fmt='pdf';
+const libList=()=>Object.values(labels).sort((a,b)=>a.at-b.at);
+const hyd=c=>({...c,cols:c.cols.map(k=>!k.lib?k:labels[k.id]?{...k,name:labels[k.id].name,opts:clone(labels[k.id].opts)}:{...k,lib:false})});
+const cols=()=>C?C.cols:LH,colsMut=f=>C?mut(f):RO?stat('Solo lectura'):(f(),renderCols(),queueLib());
+const uses=(c,o)=>(C&&!c.lib?[C]:Object.keys(charts).map(i=>i==cur&&C?C:charts[i])).reduce((n,x)=>n+x.tasks.filter(t=>t.tags[c.id]==o.id).length,0);
 const task=i=>C.tasks.find(t=>t.id==i),findBar=i=>{for(const t of C.tasks)for(const b of t.bars)if(b.id==i)return{t,b}};
 const opt=(t,col)=>col&&col.opts.find(o=>o.id==t.tags[col.id]),barCol=(t,b)=>b.c||opt(t,C.cols.find(c=>c.id==C.colorBy))?.color||'#a4c2e4';
 const barTxt=b=>b.l=='d'?dm(num(b.s)):b.l=='r'?dm(num(b.s))+' – '+dm(num(b.e)):b.l=='t'?b.t:'';
@@ -207,13 +230,27 @@ const step=()=>C.view=='w'&&C.snap?7:1;
 const pill=(t,c)=>{const o=opt(t,c);return`<select class="pill ${o?'':'no'}" data-tag="${esc(c.id)}" data-t="${esc(t.id)}" aria-label="${esc(c.name)} de ${esc(t.name)}" ${o?`style="background:${o.color};color:${inkOn(o.color)}"`:''}><option value="">Sin asignar</option>${c.opts.map(p=>`<option value="${esc(p.id)}" ${o==p?'selected':''}>${esc(p.name)}</option>`).join('')}<option value="+">Nueva etiqueta…</option></select>`};
 function barHtml(t,b){const s=span(b,G);if(!s)return'';const c=barCol(t,b),x=barTxt(b);mc.font='400 16px "DM Sans",Arial';const out=x&&b.l!='t'&&mc.measureText(x).width+8>s.w;return`<button class="bar ${pop?.b==b.id?'on':''}" data-b="${esc(b.id)}" style="left:${s.x}px;width:${s.w}px;background:${c};color:${inkOn(c)}" aria-label="${esc(t.name)}, del ${dm(num(b.s))} al ${dm(num(b.e))}" title="${dm(num(b.s))} al ${dm(num(b.e))}"><i data-h="l"></i>${out?'':esc(x)}<i data-h="r"></i></button>${out?`<span class="ot" style="left:${s.x+s.w+5}px">${esc(x)}</span>`:''}`}
 const mini=b=>`<i class="mini">${b.map(([x,w,c],i)=>`<u style="left:${x/6*100}%;width:${w/6*100}%;top:${i*20}%;background:${c}"></u>`).join('')}</i>`;
+const homeHtml=()=>`<div class="home"><h2>Empezar un Gantt</h2><div class="pick2"><button data-act="start" data-k="b">${mini([])}<b>En blanco</b><span>Una grilla vacía desde esta semana, con tus etiquetas compartidas.</span></button><button data-act="start" data-k="c">${mini([[0,1,'#b3a7d3'],[1,1,'#b3a7d3'],[2,1,'#b3a7d3'],[3,2,'#a4c2e4'],[5,1,'#9dc183']])}<b>Con la plantilla de campaña</b><span>Once tareas de diseño, QA y salida en vivo, con fechas desde esta semana para ajustar.</span></button></div>
+  <h2 id="ph">Proyectos</h2><div class="flt" id="flt"><input id="qs" type="search" placeholder="Buscar por título o tarea" aria-label="Buscar proyectos"><select id="qf" aria-label="Filtrar por momento"><option value="">En cualquier momento</option><option value="c">En curso</option><option value="p">Próximos</option><option value="t">Terminados</option></select><select id="ql" aria-label="Filtrar por etiqueta"></select><select id="qo" aria-label="Ordenar"><option value="at">Editados hace poco</option><option value="s">Por fecha de inicio</option><option value="n">Por nombre</option></select></div><div id="plist"></div></div>`;
+const ext=c=>{const b=c.tasks.flatMap(t=>t.bars);return b.length?[Math.min(...b.map(x=>num(x.s))),Math.max(...b.map(x=>num(x.e)))]:null};
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'recién':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:'el '+dm(Math.floor(t/864e5))};
+function thumb(c,x){const cc=C;C=c;try{const n=Math.max(1,x?x[1]-x[0]+1:1),k=c.tasks.length;return`<i class="mini" style="background:none">${x?c.tasks.map((t,i)=>t.bars.map(b=>`<u style="left:${(num(b.s)-x[0])/n*100}%;width:max(3px,${(num(b.e)-num(b.s)+1)/n*100}%);top:${i/k*100}%;height:${100/k}%;background:${barCol(t,b)}"></u>`).join('')).join(''):''}</i>`}finally{C=cc}}
+const lkey=(c,o)=>c.name.trim().toLowerCase()+'|'+o.name.trim().toLowerCase();
+function renderList(){
+  const L=Object.entries(charts).map(([i,c])=>({i,c:hyd(c)})),v=k=>$(k).value,seen=new Map;$('ph').hidden=$('flt').hidden=!L.length;
+  for(const{c}of L)for(const k of c.cols)for(const o of k.opts)if(c.tasks.some(t=>t.tags[k.id]==o.id))seen.set(lkey(k,o),k.name+': '+o.name);
+  const sel=v('ql');$('ql').innerHTML='<option value="">Todas las etiquetas</option>'+[...seen].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k==sel?'selected':''}>${esc(n)}</option>`).join('');
+  const q=v('qs').trim().toLowerCase(),td=today(),out=L.map(x=>{const e=ext(x.c);return{...x,e,k:!e?'':e[1]<td?'t':e[0]>td?'p':'c'}}).filter(({c,k})=>(!q||[c.title,...c.tasks.map(t=>t.name)].some(t=>t.toLowerCase().includes(q)))&&(!v('qf')||k==v('qf'))&&(!v('ql')||c.cols.some(h=>h.opts.some(o=>lkey(h,o)==v('ql')&&c.tasks.some(t=>t.tags[h.id]==o.id)))));
+  const o=v('qo');out.sort((a,b)=>o=='n'?a.c.title.localeCompare(b.c.title):o=='s'?(a.e?.[0]??1e9)-(b.e?.[0]??1e9):b.c.at-a.c.at);
+  $('plist').innerHTML=out.map(({i,c,e,k})=>{const n=c.tasks.length,w=names[c.by];return`<div class="pj">${thumb(c,e)}<button class="go" data-act="openp" data-id="${esc(i)}"><b>${esc(c.title||'Sin título')}</b><small>${n} ${n==1?'tarea':'tareas'}${e?`, del ${dm(e[0])} al ${dm(e[1])}`:''}. Editado ${ago(c.at)}${w?' por '+esc(w):''}</small></button><span class="st ${k}">${{c:'En curso',p:'Próximo',t:'Terminado'}[k]||'Sin fechas'}</span><button class="ic" data-act="chartmenu" data-id="${esc(i)}" aria-label="Opciones de ${esc(c.title||'Sin título')}">⋯</button></div>`}).join('')||(L.length?'<p class="sub">Ningún proyecto coincide con la búsqueda.</p>':'');
+}
 function render(){
   const ch=$('chart'),fo=document.activeElement?.dataset||{},fb=fo.b,fn=fo.name;
-  $('tools').hidden=$('tags').hidden=$('hint').hidden=!C;for(const i of['title','exp'])$(i).disabled=!C;
+  $('tools').hidden=$('hint').hidden=!C;$('tags').hidden=!ready;$('th').textContent=C?'Etiquetas y colores':'Etiquetas compartidas';$('ts').textContent=C?'Cada tipo es una columna del Gantt: responsable, categoría, estado, prioridad. Elegí cuál define el color de las barras.':'Personas, categorías, estados: los cargás una vez y aparecen en cada Gantt nuevo. Si cambiás un nombre o un color, cambia en todos.';for(const i of['title','exp'])$(i).disabled=!C;
   $('undo').disabled=!hist.length;$('redo').disabled=!fut.length;
   const ids=Object.keys(charts).sort((a,b)=>charts[b].at-charts[a].at);
-  $('pick').innerHTML=ids.map(i=>`<option value="${esc(i)}" ${i==cur?'selected':''}>${esc((i==cur&&C?C:charts[i]).title||'Sin título')}</option>`).join('');$('pick').hidden=!ids.length;document.querySelector('header').classList.toggle('no',!C);
-  if(!C){$('title').value='Generador de Gantt';ch.innerHTML=ready?`<div class="home"><h2>¿Cómo querés empezar?</h2><div class="pick2"><button data-act="start" data-k="b">${mini([])}<b>En blanco</b><span>Una grilla vacía desde esta semana. Tareas, etiquetas y colores los definís vos.</span></button><button data-act="start" data-k="c">${mini([[0,1,'#b3a7d3'],[1,1,'#b3a7d3'],[2,1,'#b3a7d3'],[3,2,'#a4c2e4'],[5,1,'#9dc183']])}<b>Con la plantilla de campaña</b><span>Once tareas de diseño, QA y salida en vivo, con fechas desde esta semana para ajustar.</span></button></div></div>`:'<div class="empty">Cargando tus Gantt…</div>';return}
+  $('pick').innerHTML=ids.map(i=>`<option value="${esc(i)}" ${i==cur?'selected':''}>${esc((i==cur&&C?C:charts[i]).title||'Sin título')}</option>`).join('');$('pick').hidden=!C;document.querySelector('header').classList.toggle('no',!C);
+  if(!C){$('title').value='Generador de Gantt';if(!ready){ch.innerHTML='<div class="empty">Cargando tus Gantt…</div>';return}if(!ch.querySelector('.home'))ch.innerHTML=homeHtml();renderList();return}
   if(document.activeElement!=$('title'))$('title').value=C.title;
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view==C.view);
   if(document.activeElement!=$('ra'))$('ra').value=C.a;if(document.activeElement!=$('rb'))$('rb').value=C.b;$('snap').checked=C.snap;$('snapl').hidden=C.view!='w';
@@ -228,34 +265,47 @@ function render(){
   if(fb)ch.querySelector(`[data-b="${CSS.escape(fb)}"]`)?.focus({preventScroll:true});if(fn)ch.querySelector(`[data-name="${CSS.escape(fn)}"]`)?.focus({preventScroll:true});
 }
 function renderCols(){
-  if(!C){$('cols').innerHTML='';return}
-  $('cols').innerHTML=C.cols.map(c=>`<div class="col"><div class="top"><input data-cn="${esc(c.id)}" value="${esc(c.name)}" aria-label="Nombre del tipo de etiqueta"><button class="x" data-act="delcol" data-c="${esc(c.id)}" aria-label="Eliminar el tipo ${esc(c.name)}">×</button></div>
-  <label class="c"><input type="radio" name="cb-o" data-cb="${esc(c.id)}" ${C.colorBy==c.id?'checked':''}>Da color a las barras</label> <label class="c" style="margin-left:14px"><input type="checkbox" data-cs="${esc(c.id)}" ${c.show?'checked':''}>Mostrar columna</label>
-  ${c.opts.map(o=>`<div class="opt"><button class="sw" style="background:${o.color}" data-act="pal" data-c="${esc(c.id)}" data-o="${esc(o.id)}" aria-label="Color de ${esc(o.name)}"></button><input data-on="${esc(o.id)}" data-c="${esc(c.id)}" value="${esc(o.name)}" aria-label="Nombre de la etiqueta"><span>${(n=>n+(n==1?' tarea':' tareas'))(C.tasks.filter(t=>t.tags[c.id]==o.id).length)}</span><button class="x" data-act="delopt" data-c="${esc(c.id)}" data-o="${esc(o.id)}" aria-label="Eliminar ${esc(o.name)}">×</button></div>`).join('')}
+  if(!C&&!ready)return;if(document.activeElement?.closest?.('#cols')?.matches&&document.activeElement.matches('input:not([type=checkbox],[type=radio])')&&!C&&libDirty)return;
+  $('cols').innerHTML=(!C&&!LH.length?'<p class="sub">Todavía no hay etiquetas compartidas.</p>':'')+cols().map(c=>`<div class="col"><div class="top"><input data-cn="${esc(c.id)}" value="${esc(c.name)}" aria-label="Nombre del tipo de etiqueta"><button class="x" data-act="delcol" data-c="${esc(c.id)}" aria-label="Eliminar el tipo ${esc(c.name)}">×</button></div>
+  ${C?`<label class="c"><input type="radio" name="cb-o" data-cb="${esc(c.id)}" ${C.colorBy==c.id?'checked':''}>Da color a las barras</label> <label class="c" style="margin-left:14px"><input type="checkbox" data-cs="${esc(c.id)}" ${c.show?'checked':''}>Mostrar columna</label><br><label class="c"><input type="checkbox" data-lib="${esc(c.id)}" ${c.lib?'checked':''}>Compartir con todos los Gantt</label>`:''}
+  ${c.opts.map(o=>`<div class="opt"><button class="sw" style="background:${o.color}" data-act="pal" data-c="${esc(c.id)}" data-o="${esc(o.id)}" aria-label="Color de ${esc(o.name)}"></button><input data-on="${esc(o.id)}" data-c="${esc(c.id)}" value="${esc(o.name)}" aria-label="Nombre de la etiqueta"><span>${(n=>n+(n==1?' tarea':' tareas'))(uses(c,o))}</span><button class="x" data-act="delopt" data-c="${esc(c.id)}" data-o="${esc(o.id)}" aria-label="Eliminar ${esc(o.name)}">×</button></div>`).join('')}
   <button data-act="addopt" data-c="${esc(c.id)}" style="margin-top:8px">Agregar etiqueta</button></div>`).join('');
 }
-const all=()=>{render();renderCols()};
+const all=()=>{render();renderCols();if(RO)document.querySelectorAll('#chart input:not(#qs),#chart .pill,#cols input,#title,#tools input').forEach(e=>e.disabled=true)};
 
 /* cambios, deshacer, guardado */
 const mark=()=>{hist.push(JSON.stringify(C));if(hist.length>80)hist.shift();fut=[]};
-function mut(f){mark();f();all();queue()}
-function step1(from,to){if(!from.length||!C)return;to.push(JSON.stringify(C));C=JSON.parse(from.pop());closePop();all();queue()}
+function mut(f){if(RO){stat('Solo lectura: pedí permiso para editar');all();return}mark();f();all();queue()}
+function step1(from,to){if(!from.length||!C)return;to.push(JSON.stringify(C));const v=C.view;C=JSON.parse(from.pop());C.view=v;closePop();all();queue()}
 const stat=t=>$('stat').textContent=t;
-function queue(){C.at=Date.now();charts[cur]=JSON.parse(JSON.stringify(C));dirty=true;stat('Guardando…');clearTimeout(timer);timer=setTimeout(flush,600)}
+function queue(){if(RO||!C)return;C.at=Date.now();dirty=true;stat('Guardando…');clearTimeout(timer);timer=setTimeout(flush,600)}
+const okMsg=()=>local?'Guardado solo en este navegador':'Guardado en la base de datos';
+const putLabel=async(i,ref,c)=>{const now=packL(c),d=db.doc('labels/'+i);if(!ref){labels[i]=labels[i]||{id:i,name:c.name,opts:clone(c.opts),lib:true,at:Date.now()};await d.set({...now,at:labels[i].at})}else{const q=diff(ref,now);if(q)await d.update(q)}};
 async function flush(){
-  clearTimeout(timer);if(!dirty||saving||!cur)return;
-  if(local){try{localStorage.gantt=JSON.stringify(charts);stat('Guardado en este navegador')}catch{stat('Este navegador no permite guardar')}dirty=false;return}
-  saving=true;dirty=false;const i=cur;
-  try{await db.doc('charts/'+i).set(JSON.parse(JSON.stringify(charts[i])));if(!dirty)stat('Guardado')}
-  catch(e){stat(e.code=='invalid_argument'?'Solo lectura: tus cambios no se guardan':'No se pudo guardar. Se reintenta con el próximo cambio')}
-  saving=false;if(dirty)flush();
+  clearTimeout(timer);if(!dirty||saving||!C)return;
+  saving=true;dirty=false;const i=cur,snap=clone(C),now=pack(snap),meta={at:snap.at,by:me};let ok=true;
+  try{
+    for(const c of snap.cols)if(c.lib){const b=base?.cols[c.id];await putLabel(c.id,b?.lib?{name:b.name,opts:b.opts}:labels[c.id]?packL(labels[c.id]):null,c)}
+    if(!base||old.has(i)){await db.doc('charts/'+i).set({...now,view:'w',...meta});old.delete(i)}
+    else{const q=diff(base,now);if(q){await db.doc('charts/'+i).update({...q,...meta});if(charts[i])charts[i]=norm(patch(pack(charts[i]),q))}}
+    if(charts[i])charts[i]={...charts[i],...meta};if(cur==i)base=now;if(!dirty)stat(okMsg());
+  }catch(e){ok=false;if(cur==i)dirty=true;stat(e.code=='invalid_argument'?(base&&!charts[i]?'Otra persona eliminó este Gantt':'No tenés permiso para guardar cambios'):e.code=='quota_exceeded'?'La base de datos está llena':'No se pudo guardar. Se reintenta con el próximo cambio')}
+  saving=false;if(ok)dirty?flush():setTimeout(sync,0);
 }
-function open(i){cur=i;C=charts[i]?JSON.parse(JSON.stringify(charts[i])):null;hist=[];fut=[];closePop();try{localStorage.ganttCur=i}catch{}all()}
-async function create(o){await settle();const i=uid()+uid();charts[i]=o;open(i);queue()}
-async function settle(){await flush();while(saving)await new Promise(r=>setTimeout(r,50))}
+function queueLib(){libDirty=true;stat('Guardando…');clearTimeout(libT);libT=setTimeout(flushLib,600)}
+async function flushLib(){
+  clearTimeout(libT);if(!libDirty)return;libDirty=false;
+  try{for(const c of clone(LH))await putLabel(c.id,labels[c.id]&&!c.nw?packL(labels[c.id]):null,c);for(const c of LH)delete c.nw;stat(okMsg())}catch{stat('No se pudieron guardar las etiquetas')}
+}
+const viewPref=()=>{try{const v=localStorage.ganttView;return/^[dwm]$/.test(v)?v:'w'}catch{return'w'}};
+const keep=i=>{try{sessionStorage.ganttCur=i}catch{}};
+function show(i){cur=i;C=i&&charts[i]?clone(hyd(charts[i])):null;if(!C)cur='';base=C?pack(C):null;if(C)C.view=viewPref();hist=[];fut=[];dirty=false;keep(cur);LH=libList().map(clone);closePop();$('chart').innerHTML='';all();scrollTo(0,0)}
+async function open(i){await settle();show(i)}
+async function create(o){await settle();const i=uid()+uid();o=clone(o);charts[i]=clone(o);show(i);base=null;C.cols=o.cols;all();queue()}
+async function settle(){await flushLib();await flush();while(saving)await new Promise(r=>setTimeout(r,50))}
 
 /* panel flotante */
-function closePop(){if(!pop)return;pop=null;$('pop').hidden=true;document.querySelector('.bar.on')?.classList.remove('on')}
+function closePop(){if(!pop)return;pop=null;if(later)setTimeout(sync,0);$('pop').hidden=true;document.querySelector('.bar.on')?.classList.remove('on')}
 function showPop(el,html){const p=$('pop');p.innerHTML=html;p.hidden=false;const r=el.getBoundingClientRect(),h=p.offsetHeight,w=p.offsetWidth;let y=r.bottom+8;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-8);p.style.top=Math.min(y,Math.max(8,innerHeight-h-8))+'px';p.style.left=Math.max(8,Math.min(Math.max(r.left,8),innerWidth-w-8))+'px'}
 const palHtml=(sel)=>`<div class="pal">${PAL.map(c=>`<button data-act="setcol" data-v="${c}" style="background:${c}" aria-pressed="${c==sel}" aria-label="Color ${c}"></button>`).join('')}<input type="color" data-pick value="${sel||'#a4c2e4'}" aria-label="Otro color" title="Otro color"></div>`;
 const dur=b=>{const n=num(b.e)-num(b.s)+1;return n+(n==1?' día':' días')+' corridos'};
@@ -266,10 +316,16 @@ function popBar(i){
   <label class="c"><input type="checkbox" id="bc" ${b.c?'':'checked'}>Color según ${esc(cb?.name||'etiqueta')}</label><div id="bp" ${b.c?'':'hidden'}>${palHtml(b.c)}</div><div class="two"><button data-act="dupbar">Duplicar</button><button data-act="delbar">Eliminar</button><button class="pri" data-act="closepop">Listo</button></div>`);
 }
 function popTask(i,el){const t=task(i);pop={k:'task',t:i};showPop(el,`<b>${esc(t.name||'Tarea')}</b>${C.cols.map(c=>`<div class="f"><span>${esc(c.name)}</span><span>${pill(t,c)}</span></div>`).join('')}<div class="two"><button data-act="up">Subir</button><button data-act="down">Bajar</button></div><div class="two"><button data-act="duptask">Duplicar</button><button data-act="deltask">Eliminar</button></div>`)}
-const setColor=v=>{if(!okc(v)||!pop)return;const p=pop;if(p.k=='bar')mut(()=>findBar(p.b).b.c=v);else if(p.k=='pal')mut(()=>C.cols.find(c=>c.id==p.c).opts.find(o=>o.id==p.o).color=v);$('pop').querySelectorAll('[data-v]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==v))};
+const setColor=v=>{if(!okc(v)||!pop)return;const p=pop;if(p.k=='bar')mut(()=>findBar(p.b).b.c=v);else if(p.k=='pal')colsMut(()=>cols().find(c=>c.id==p.c).opts.find(o=>o.id==p.o).color=v);$('pop').querySelectorAll('[data-v]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==v))};
 function reach(b){if(num(b.s)<num(C.a))C.a=b.s;if(num(b.e)>num(C.b))C.b=b.e}
 const newOpt=c=>{const used=c.opts.map(o=>o.color),o={id:uid(),name:'Nueva etiqueta',color:PAL.find(p=>!used.includes(p))||PAL[0]};c.opts.push(o);return o};
 const focusOpt=o=>{const e=document.querySelector(`[data-on="${o.id}"]`);e?.scrollIntoView({block:'center'});e?.focus();e?.select()};
+/* compartir una columna: si ya hay una compartida con ese nombre, se unen por nombre de etiqueta */
+function link(c){
+  const nm=x=>x.name.trim().toLowerCase(),x=labels[c.id]||libList().find(l=>nm(l)==nm(c)&&!C.cols.some(k=>k.id==l.id));c.lib=true;if(!x)return;
+  const os=clone(x.opts),m={};for(const o of c.opts){let k=os.find(z=>z.id==o.id||nm(z)==nm(o));if(!k)os.push(k=o);m[o.id]=k.id}
+  for(const t of C.tasks){const v=t.tags[c.id];delete t.tags[c.id];if(m[v])t.tags[x.id]=m[v]}if(C.colorBy==c.id)C.colorBy=x.id;c.id=x.id;c.name=x.name;c.opts=os;
+}
 function addTask(after){const t={id:uid(),name:'',tags:{},bars:[]};mut(()=>{const k=after?C.tasks.findIndex(x=>x.id==after)+1:C.tasks.length;C.tasks.splice(k,0,t)});document.querySelector(`[data-name="${t.id}"]`)?.focus()}
 const moveTask=(i,d)=>{const k=C.tasks.findIndex(t=>t.id==i),n=k+d;if(n<0||n>=C.tasks.length)return;mut(()=>C.tasks.splice(n,0,C.tasks.splice(k,1)[0]))};
 const freshBars=t=>t.bars.map(b=>({...b,id:uid()}));
@@ -277,10 +333,11 @@ const freshBars=t=>t.bars.map(b=>({...b,id:uid()}));
 const ACT={
   new(){$('ntitle').value='';$('nstart').value=iso(today());$('nd').showModal()},closen(){$('nd').close()},
   async start(e){const k=e.dataset.k;await create(template(k,k=='b'?'':'Cronograma de campaña',today()));$('title').focus();if(k=='c')$('title').select()},
-  chartmenu(e){if(!C)return;pop={k:'chart'};showPop(e,'<button data-act="dupchart">Duplicar este Gantt</button><button data-act="askdel">Eliminar este Gantt</button>')},
-  async dupchart(){const o=JSON.parse(JSON.stringify(C));o.title=(o.title+' (copia)').slice(0,120);o.at=Date.now();closePop();await create(o)},
-  askdel(){$('pop').innerHTML=`<b>¿Eliminar “${esc(C.title||'Sin título')}”?</b><p>No se puede recuperar.</p><div class="two"><button data-act="closepop">Cancelar</button><button class="pri" data-act="delchart">Eliminar</button></div>`},
-  async delchart(){const i=cur;await settle();try{if(!local)await db.doc('charts/'+i).delete()}catch{closePop();stat('No se pudo eliminar');return}delete charts[i];if(local)try{localStorage.gantt=JSON.stringify(charts)}catch{}open(Object.keys(charts).sort((a,b)=>charts[b].at-charts[a].at)[0]||'');stat('Eliminado')},
+  home(){open('')},openp(e){open(e.dataset.id)},
+  chartmenu(e){pop={k:'chart',id:e.dataset.id||cur};showPop(e,'<button data-act="dupchart">Duplicar este Gantt</button><button data-act="askdel">Eliminar este Gantt</button>')},
+  async dupchart(){const o=clone(pop.id==cur&&C?C:hyd(charts[pop.id]));o.title=(o.title+' (copia)').slice(0,120);o.at=Date.now();closePop();await create(o)},
+  askdel(){const c=pop.id==cur&&C?C:charts[pop.id];$('pop').innerHTML=`<b>¿Eliminar “${esc(c.title||'Sin título')}”?</b><p>Se borra para todos y no se puede recuperar.</p><div class="two"><button data-act="closepop">Cancelar</button><button class="pri" data-act="delchart">Eliminar</button></div>`},
+  async delchart(){const i=pop.id;closePop();if(RO)return stat('Solo lectura');await settle();try{await db.doc('charts/'+i).delete()}catch{stat('No se pudo eliminar');return}delete charts[i];show('');stat('Eliminado')},
   undo(){step1(hist,fut)},redo(){step1(fut,hist)},closepop(){closePop()},
   fit(){const s=C.tasks.flatMap(t=>t.bars.map(b=>num(b.s))),e=C.tasks.flatMap(t=>t.bars.map(b=>num(b.e)));if(s.length)mut(()=>{C.a=iso(Math.min(...s));C.b=iso(Math.max(...e))})},
   shift(e){const n=+e.dataset.n;mut(()=>{for(const t of C.tasks)for(const b of t.bars){b.s=iso(num(b.s)+n);b.e=iso(num(b.e)+n)}C.a=iso(num(C.a)+n);C.b=iso(num(C.b)+n)})},
@@ -291,15 +348,23 @@ const ACT={
   delbar(){const{t,b}=findBar(pop.b);closePop();mut(()=>t.bars=t.bars.filter(x=>x!=b))},
   dupbar(){const{t,b}=findBar(pop.b),n=Math.max(step(),Math.ceil((num(b.e)-num(b.s)+1)/step())*step()),c={...b,id:uid(),s:iso(num(b.s)+n),e:iso(num(b.e)+n)};closePop();mut(()=>{t.bars.push(c);reach(c)});popBar(c.id)},
   setcol(e){setColor(e.dataset.v)},
-  pal(e){const o=C.cols.find(c=>c.id==e.dataset.c).opts.find(o=>o.id==e.dataset.o);pop={k:'pal',c:e.dataset.c,o:o.id};showPop(e,`<b>${esc(o.name)}</b>${palHtml(o.color)}<button data-act="closepop">Listo</button>`)},
-  addcol(){const c={id:uid(),name:'Nuevo tipo',show:true,opts:[]};mut(()=>{newOpt(c);C.cols.push(c)});const e=document.querySelector(`[data-cn="${c.id}"]`);e?.focus();e?.select()},
-  addopt(e){let o;mut(()=>o=newOpt(C.cols.find(c=>c.id==e.dataset.c)));focusOpt(o)},
-  delopt(e){mut(()=>{const c=C.cols.find(c=>c.id==e.dataset.c);c.opts=c.opts.filter(o=>o.id!=e.dataset.o);for(const t of C.tasks)if(t.tags[c.id]==e.dataset.o)delete t.tags[c.id]});stat('Etiqueta eliminada. Podés deshacer')},
-  delcol(e){const i=e.dataset.c;mut(()=>{C.cols=C.cols.filter(c=>c.id!=i);for(const t of C.tasks)delete t.tags[i];if(C.colorBy==i)C.colorBy=C.cols[0]?.id||''})},
+  pal(e){const o=cols().find(c=>c.id==e.dataset.c).opts.find(o=>o.id==e.dataset.o);pop={k:'pal',c:e.dataset.c,o:o.id};showPop(e,`<b>${esc(o.name)}</b>${palHtml(o.color)}<button data-act="closepop">Listo</button>`)},
+  addcol(e){const l=C?libList().filter(x=>!C.cols.some(c=>c.id==x.id)):[];if(!l.length)return ACT.newcol();pop={k:'col'};showPop(e,'<b>Sumar al Gantt</b>'+l.map(c=>`<button data-act="uselib" data-c="${esc(c.id)}">${esc(c.name)}</button>`).join('')+'<button class="pri" data-act="newcol">Crear un tipo nuevo</button>')},
+  uselib(e){const c={...clone(labels[e.dataset.c]),show:true,lib:true};delete c.at;closePop();mut(()=>{C.cols.push(c);if(!C.colorBy)C.colorBy=c.id})},
+  newcol(){closePop();const c={id:uid(),name:'Nuevo tipo',show:true,lib:true,opts:[]};if(!C)c.nw=1;colsMut(()=>{newOpt(c);cols().push(c);if(C&&!C.colorBy)C.colorBy=c.id});const e=document.querySelector(`[data-cn="${c.id}"]`);e?.focus();e?.select()},
+  addopt(e){let o;colsMut(()=>o=newOpt(cols().find(c=>c.id==e.dataset.c)));if(o)focusOpt(o)},
+  delopt(e){
+    const c=cols().find(c=>c.id==e.dataset.c),o=c.opts.find(o=>o.id==e.dataset.o),n=uses(c,o);
+    if(c.lib&&n&&!e.dataset.y){pop={k:'del'};showPop(e,`<b>¿Eliminar “${esc(o.name)}”?</b><p>Está en ${n} ${n==1?'tarea':'tareas'} de tus Gantt y va a quedar sin asignar.</p><div class="two"><button data-act="closepop">Cancelar</button><button class="pri" data-act="delopt" data-y="1" data-c="${esc(c.id)}" data-o="${esc(o.id)}">Eliminar</button></div>`);return}
+    closePop();colsMut(()=>{c.opts=c.opts.filter(x=>x!=o);if(C)for(const t of C.tasks)if(t.tags[c.id]==o.id)delete t.tags[c.id]})},
+  async delcol(e){const i=e.dataset.c;
+    if(C){mut(()=>{C.cols=C.cols.filter(c=>c.id!=i);for(const t of C.tasks)delete t.tags[i];if(C.colorBy==i)C.colorBy=C.cols[0]?.id||''});return}
+    if(!e.dataset.y){pop={k:'del'};showPop(e,`<b>¿Dejar de compartir “${esc(LH.find(c=>c.id==i).name)}”?</b><p>Los Gantt que ya lo usan conservan su propia copia. No aparece en los nuevos.</p><div class="two"><button data-act="closepop">Cancelar</button><button class="pri" data-act="delcol" data-y="1" data-c="${esc(i)}">Quitar</button></div>`);return}
+    closePop();if(RO)return stat('Solo lectura');await flushLib();try{await db.doc('labels/'+i).delete();delete labels[i];LH=LH.filter(c=>c.id!=i);renderCols();stat(okMsg())}catch{stat('No se pudo quitar')}},
   export(){closePop();$('xname').value=(C.title||'gantt').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'gantt';$('xmsg').textContent='';$('xd').showModal();preview()},closex(){$('xd').close()}
 };
 document.addEventListener('click',e=>{
-  const v=e.target.closest('[data-view]');if(v){closePop();mut(()=>C.view=v.dataset.view);return}
+  const v=e.target.closest('[data-view]');if(v){closePop();C.view=v.dataset.view;try{localStorage.ganttView=C.view}catch{}render();return}
   const f=e.target.closest('[data-fmt]');if(f){fmt=f.dataset.fmt;preview();return}
   const a=e.target.closest('[data-act]');if(a){ACT[a.dataset.act](a);return}
   const b=e.target.closest('.bar');if(b&&e.detail===0)popBar(b.dataset.b);
@@ -308,7 +373,7 @@ document.addEventListener('pointerdown',e=>{if(pop&&!e.target.closest('#pop'))cl
 
 /* texto en vivo: un solo paso de deshacer por campo */
 document.addEventListener('input',e=>{
-  const t=e.target,d=t.dataset;if(!C)return;let f;
+  const t=e.target,d=t.dataset;if(t.id=='qs'){renderList();return}if(!C&&(d.cn||d.on)){const c=LH.find(c=>c.id==(d.cn||d.c));if(d.cn)c.name=t.value;else c.opts.find(o=>o.id==d.on).name=t.value;queueLib();return}if(!C||RO)return;let f;
   if(t.id=='title')f=()=>C.title=t.value;else if(d.name!=null)f=()=>task(d.name).name=t.value;else if(d.cn)f=()=>C.cols.find(c=>c.id==d.cn).name=t.value;
   else if(d.on)f=()=>C.cols.find(c=>c.id==d.c).opts.find(o=>o.id==d.on).name=t.value;else if(t.id=='bt')f=()=>findBar(pop.b).b.t=t.value;else return;
   if(tok!=t){mark();tok=t}f();queue();if(d.name==null)render();$('undo').disabled=false;
@@ -316,13 +381,16 @@ document.addEventListener('input',e=>{
 document.addEventListener('focusout',e=>{if(tok==e.target)tok=null;if(later)setTimeout(sync,0)});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
-  if(t.id=='pick'){const i=t.value;settle().then(()=>open(i));return}
+  if(t.id=='pick'){const i=t.value;open(i);return}
+  if(/^q[flo]$/.test(t.id)){renderList();return}
+  if(!C&&d.pick!=null){setColor(t.value);return}
   if(t.closest('#xf')){if(t.id!='xname')preview();return}
   if(!C||t.closest('dialog'))return;
   if(d.tag){const k=task(d.t),c=C.cols.find(c=>c.id==d.tag);if(t.value=='+'){let o;closePop();mut(()=>{o=newOpt(c);k.tags[c.id]=o.id});focusOpt(o)}else{mut(()=>{t.value?k.tags[c.id]=t.value:delete k.tags[c.id]});if(pop?.k=='task'){const o=opt(k,c);t.style.background=o?.color||'';t.style.color=o?inkOn(o.color):'';t.classList.toggle('no',!o)}}}
   else if(t.id=='ra'||t.id=='rb'){const n=num(t.value);if(isNaN(n))return;const a=t.id=='ra'?n:num(C.a),b=t.id=='rb'?n:num(C.b);if(b<a||b-a>1100){stat(b<a?'El final tiene que ser posterior al inicio':'El calendario admite hasta 3 años');return}mut(()=>{C.a=iso(a);C.b=iso(b)})}
   else if(t.id=='snap')mut(()=>C.snap=t.checked);
   else if(d.cb)mut(()=>C.colorBy=d.cb);
+  else if(d.lib)mut(()=>{const c=C.cols.find(c=>c.id==d.lib);t.checked?link(c):c.lib=false});
   else if(d.cs)mut(()=>C.cols.find(c=>c.id==d.cs).show=t.checked);
   else if(d.pick!=null)setColor(t.value);
   else if(pop?.k=='bar'){const{b}=findBar(pop.b);
@@ -343,7 +411,7 @@ document.addEventListener('keydown',e=>{
 
 /* arrastre */
 $('chart').addEventListener('pointerdown',e=>{
-  if(e.button||!C)return;const g=e.target.closest('[data-grip]'),el=e.target.closest('.bar'),lane=e.target.closest('.lane');
+  if(e.button||!C||RO)return;const g=e.target.closest('[data-grip]'),el=e.target.closest('.bar'),lane=e.target.closest('.lane');
   if(g){e.preventDefault();drag={k:'row',id:g.dataset.grip,pre:JSON.stringify(C)};g.closest('.row').classList.add('drag')}
   else if(el){const{t,b}=findBar(el.dataset.b);drag={k:'bar',el,t,b,h:e.target.dataset.h,x:e.clientX,s:num(b.s),e:num(b.e),sl:$('chart').scrollLeft,pre:JSON.stringify(C)}}
   else if(lane){const at=x=>{const p=x-lane.getBoundingClientRect().left;return Math.max(0,G.sub.findIndex((u,i)=>p<u.x+u.w||i==G.sub.length-1))};drag={k:'new',lane,at,i:at(e.clientX),j:at(e.clientX),touch:e.pointerType=='touch'};if(!drag.touch){e.preventDefault();document.activeElement?.blur?.()}}
@@ -366,7 +434,7 @@ addEventListener('pointermove',e=>{
   }
 });
 addEventListener('pointerup',e=>{
-  if(!drag||e.pointerId!=drag.id_)return;const d=drag;drag=null;
+  if(!drag||e.pointerId!=drag.id_)return;const d=drag;drag=null;if(later)setTimeout(sync,0);
   if(d.k=='new'){
     const v=C.view,u=k=>Math.round(G.sub[k].x/G.ppd)+G.a,i=Math.min(d.i,d.j),j=Math.max(d.i,d.j),s=u(i),z=v=='w'?u(j)+4:v=='d'?u(j):u(j)+Math.round(G.sub[j].w/G.ppd)-1;
     const b={id:uid(),s:iso(s),e:iso(z),l:'d',t:'',c:''},t=task(d.lane.dataset.lane);mut(()=>{t.bars.push(b)});popBar(b.id);return}
@@ -460,32 +528,60 @@ $('xf').addEventListener('submit',async e=>{
 });
 $('nf').addEventListener('submit',async e=>{e.preventDefault();const s=num($('nstart').value);if(isNaN(s)||!ready)return;$('nd').close();await create(template($('ntpl').value,$('ntitle').value.trim(),s))});
 
-/* datos */
+/* datos: la misma lógica sobre la base de Claude o, si la vista no la da, sobre este navegador */
 function sync(){
-  later=false;if(dirty||saving)return;
-  if(drag||C&&document.activeElement?.matches('input:not([type=checkbox],[type=radio]),select')||pop){later=true;return}
-  if(C&&charts[cur]){if(canon(C)!=canon(charts[cur])){C=JSON.parse(JSON.stringify(charts[cur]));hist=[];fut=[];all()}else render();return}
-  let w='';try{w=localStorage.ganttCur}catch{}open(charts[w]?w:Object.keys(charts).sort((a,b)=>charts[b].at-charts[a].at)[0]||'');
+  later=false;if(saving||!ready)return;const ae=document.activeElement;
+  if(drag||pop||ae?.matches('input:not([type=checkbox],[type=radio],#qs),.pill')&&ae.offsetParent){later=true;if(!C)renderList();return}
+  if(!C){if(!libDirty)LH=libList().map(clone);all();return}
+  if(!charts[cur]){if(base){show('');stat('Otra persona eliminó ese Gantt')}return}
+  if(!base)return;
+  const R=pack(hyd(charts[cur])),rp=diff(base,R);if(!rp){render();return}
+  const q=diff(base,pack(C)),keepV=C.view,up=h=>JSON.stringify(norm(patch(pack(JSON.parse(h)),rp)));
+  C=norm(q?patch(R,q):R);C.view=keepV;C.at=charts[cur].at;base=R;hist=hist.map(up);fut=fut.map(up);all();
 }
-function goLocal(){local=ready=true;try{for(const[k,v]of Object.entries(JSON.parse(localStorage.gantt||'{}')))charts[k]=norm(v)}catch{}stat('Se guarda en este navegador');sync()}
+function localDb(){
+  const K={charts:'gantt',labels:'ganttLabels'},st={},cb={};
+  for(const k in K){st[k]={};try{for(const[i,v]of Object.entries(JSON.parse(localStorage[K[k]]||'{}')))st[k][i]=k=='charts'?(c=>({...pack(c),at:c.at,view:'w'}))(norm(v)):v}catch{}}
+  const out=k=>{cb[k]?.({docs:Object.entries(st[k]).map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}})},put=k=>{localStorage[K[k]]=JSON.stringify(st[k]);out(k)};
+  return{collection:k=>({onSnapshot(f){cb[k]=f;out(k)}}),doc(q){const[k,i]=q.split('/');return{async set(v){st[k][i]=clone(v);put(k)},async update(v){st[k][i]=patch(st[k][i]||{},clone(v));put(k)},async delete(){delete st[k][i];put(k)}}}};
+}
+async function rescue(){ /* pasa a la base lo que quedó en este navegador */
+  let a={},l={},n=0;try{a=JSON.parse(localStorage.gantt||'{}');l=JSON.parse(localStorage.ganttLabels||'{}')}catch{}
+  if(RO)return;
+  try{for(const[i,v]of Object.entries(l))if(!labels[i])await db.doc('labels/'+i).set(v);
+    for(const[i,v]of Object.entries(a))if(!charts[i]){const c=norm(v);await db.doc('charts/'+i).set({...pack(c),view:'w',at:c.at||Date.now(),by:me});n++}
+    try{localStorage.removeItem('gantt');localStorage.removeItem('ganttLabels')}catch{}if(n)stat(n==1?'Se pasó a la base 1 Gantt de este navegador':`Se pasaron a la base ${n} Gantt de este navegador`)}
+  catch{stat('No se pudo pasar a la base lo guardado en este navegador')}
+}
+async function loadNames(){const ids=[...new Set(Object.values(charts).map(c=>c.by).filter(i=>i&&!(i in names)))];if(!usr||!ids.length)return;for(const i of ids)names[i]='';try{const q=await usr.profiles(ids);for(const i of ids)names[i]=i==me?'vos':q[i]?.name||'';if(!C&&!pop)renderList()}catch{}}
+function listen(){
+  const got={},slow=setTimeout(()=>stat('La base de datos no responde. Se sigue intentando'),10000);
+  const take=(k,s)=>{
+    const next={};for(const d of s.docs){const v=d.data();if(k=='charts'){next[d.id]=norm(v);Array.isArray(v.tasks)?old.add(d.id):old.delete(d.id)}else{const c=norm({cols:[{...v,id:d.id}]}).cols[0];next[d.id]={...c,show:true,lib:true,at:+v.at||0}}}
+    if(k=='charts'){if(C&&!base&&cur)next[cur]=charts[cur];charts=next}else labels=next;
+    if(!s.metadata.fromCache)got[k]=1;
+    if(!ready){if(!got.charts||!got.labels)return;clearTimeout(slow);ready=true;stat(RO?'Solo lectura':local?'Solo en este navegador':'Conectado a la base de datos');let w='';try{w=sessionStorage.ganttCur||''}catch{}show(charts[w]?w:'');if(!local)rescue()}
+    else sync();
+    loadNames();
+  };
+  for(const k of['charts','labels'])db.collection(k).onSnapshot(s=>take(k,s),()=>{clearTimeout(slow);stat('Se perdió la conexión con la base de datos. Volvé a abrir la página')});
+}
 async function boot(){
   render();
-  if(!self.claude?.use){goLocal();return}
-  claude.use('downloads').then(d=>DL=d);
-  db=await claude.use('db');if(!db){goLocal();return}
-  const slow=setTimeout(()=>stat('No se puede acceder a los datos todavía. Se sigue intentando'),10000);
-  db.collection('charts').onSnapshot(s=>{
-    const next={};for(const d of s.docs)next[d.id]=norm(d.data());
-    if(s.metadata.fromCache){if(!ready)return}else{clearTimeout(slow);if(!ready){ready=true;stat('Guardado')}}
-    if((dirty||saving)&&cur&&charts[cur])next[cur]=charts[cur];charts=next;sync();
-  },e=>{clearTimeout(slow);stat('Se perdió la conexión con los datos. Volvé a abrir la página')});
+  for(let i=0;i<30&&!self.claude?.use;i++)await new Promise(r=>setTimeout(r,100));
+  if(self.claude?.use){
+    claude.use('downloads').then(d=>DL=d);
+    const[d,u]=await Promise.all([claude.use('db'),claude.use('user').catch(()=>null)]);db=d;usr=u;
+    if(db&&u)try{me=await u.id()||'';RO=await u.can('data.write')===false}catch{}
+  }
+  if(!db){local=true;db=localDb();$('warn').hidden=false}
+  listen();
 }
 const po=new ResizeObserver(()=>{const p=$('pop');if(!p.hidden&&p.getBoundingClientRect().bottom>innerHeight-8)p.style.top=Math.max(8,innerHeight-p.offsetHeight-8)+'px'});po.observe($('pop'));
 let rw=0;const ro=new ResizeObserver(()=>{const w=$('chart').clientWidth;if(w!=rw){rw=w;if(C&&!drag)render()}});ro.observe($('chart'));
-self.claude?.hot?.snapshot?.(()=>{flush();return{}});
-addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>document.hidden&&flush());
+self.claude?.hot?.snapshot?.(()=>{flushLib();flush();return{}});
+const fl=()=>{flushLib();flush()};addEventListener('pagehide',fl);document.addEventListener('visibilitychange',()=>document.hidden&&fl());
 boot();
-self.ganttTemplate=template;
 }
 </script>
 </body>
